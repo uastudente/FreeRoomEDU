@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="h3 mb-3">Salas</h1>
+
+{% if salas %}
+<table class="table table-striped">
+  <thead><tr><th>Sala</th><th>Capacidade</th></tr></thead>
+  <tbody>
+    {% for sala in salas %}
+    <tr><td><h1>{{ sala.numero }}</h1></td><td>{{ sala.capacidade }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">Ainda não há salas. Corre <code>flask --app app seed</code>.</p>
+{% endif %}
+{% endblock %}
