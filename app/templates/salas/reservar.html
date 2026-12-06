@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Sala {{ sala.numero }}{% endblock %}
+
+{% block content %}
+{% set perfil = current_user.perfil %}
+<div class="page-head"><div>
+  <div class="eyebrow">Reservar sala / FreeRoom EDU</div>
+  <h1>{{ 'Reservar sala' if perfil == 'professor' else ('Pedir reserva de sala' if perfil == 'estudante' else 'Detalhes da sala') }}</h1>
+  <p>
+    {% if perfil == 'professor' %}Perfil Professor · Confirme diretamente uma sala disponível, sem aprovação administrativa.
+    {% elif perfil == 'estudante' %}Perfil Estudante · O pedido é enviado para validação antes de ser confirmado.
+    {% else %}Perfil Administrador · Consulta das características e da agenda da sala.{% endif %}
+  </p>
+</div>
+<a class="btn btn-ghost btn-sm" href="{{ url_for('salas.consultar', data=data, inicio=ini, fim=fim) }}">{{ icon('arrow-left', 15) }} Voltar às salas</a></div>
+
+<div class="note" style="margin-bottom:22px">
+  {{ icon('cap', 19) }}
+  <div>
+    {% if perfil == 'professor' %}<b>Reserva direta para professores</b>A disponibilidade é verificada no momento da confirmação. Não é possível reservar uma sala num período já ocupado.
+    {% elif perfil == 'estudante' %}<b>Pedido sujeito a validação</b>A reserva só fica confirmada depois de aprovada pela administração. Receberá uma notificação com a decisão.
+    {% else %}<b>Área de consulta</b>Os administradores não efetuam reservas. Analise os pedidos em «Gestão de pedidos».{% endif %}
+  </div>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>{{ 'Dados da reserva' if perfil != 'admin' else 'Sala' }}</h2>
+    <div class="roomhead" style="margin-top:16px">
+      <div>
+        <h2 style="font-size:24px">Sala {{ sala.numero }}</h2>
+        <p>{{ sala.localizacao }}<br>Campus de Santiago</p>
+      </div>
+      <span id="estado-chip" class="chip {{ 'ok' if estado.ok else 'bad' }}">{{ 'Período livre' if estado.ok else 'Período ocupado' }}</span>
+    </div>
+    <div class="metaline">
+      <span>{{ icon('users', 16) }} {{ sala.capacidade }} lugares</span>
+      {% if sala.projetor %}<span>{{ icon('projector', 16) }} Projetor</span>{% endif %}
+      {% if sala.computadores %}<span>{{ icon('monitor', 16) }} {{ sala.computadores }} computadores</span>{% endif %}
+    </div>
+    <hr class="sep">
+
+    {% if perfil != 'admin' %}
+    <form method="post" id="form-reserva" data-api="{{ url_for('salas.disponibilidade', sala_id=sala.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field"><span>Finalidade</span>
+        <input class="input" type="text" name="finalidade" maxlength="200" value="{{ finalidade }}" placeholder="Ex.: Trabalho de grupo · Comunicação Organizacional" required>
+      </label>
+      <label class="field"><span>Data</span><input class="input" type="date" name="data" value="{{ data }}" required></label>
+      <div class="grid-2">
+        <label class="field"><span>Hora de início</span><input class="input" type="time" name="inicio" value="{{ ini }}" required></label>
+        <label class="field"><span>Hora de fim</span><input class="input" type="time" name="fim" value="{{ fim }}" required></label>
+      </div>
+      <div id="estado-msg" class="status-line {{ '' if estado.ok else 'bad' }}" aria-live="polite">
+        {{ icon('check-circle' if estado.ok else 'alert', 16) }} <span>{{ estado.mensagem }}</span>
+      </div>
+      <hr class="sep">
+      <div class="total"><span>Duração da reserva</span><b id="duracao">{{ estado.duracao }}</b></div>
+      <button class="btn btn-primary btn-block" type="submit" style="height:44px">{{ icon('check', 16) }} {{ 'Confirmar reserva' if perfil == 'professor' else 'Enviar pedido de reserva' }}</button>
+      <p class="fine">{% if perfil == 'professor' %}A confirmação garante a sala para o período indicado, sem necessidade de aprovação adicional.{% else %}O pedido fica pendente até à decisão da administração. A disponibilidade é novamente verificada na aprovação.{% endif %}</p>
+    </form>
+    {% else %}
+    <p class="muted">Selecione outra data na pesquisa de salas para ver a agenda correspondente.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Agenda da sala</h2>
+    <div class="card-sub">{{ data|replace('-', '/') if not selecao else (selecao[0]|dia_semana_data ~ ' ' ~ selecao[0].year) }} · Hora de Portugal</div>
+    <div class="legend" style="margin-top:14px">
+      <span><i style="background:var(--ok)"></i>Livre</span><span><i style="background:var(--bad)"></i>Ocupado</span><span><i style="background:var(--primary)"></i>Período escolhido</span>
+    </div>
+    {% for s in agenda %}
+      {% set sel = selecao and s.inicio >= selecao[0] and s.inicio < selecao[1] %}
+      <div class="slot {{ 'busy' if s.conflito }} {{ 'sel' if sel }}">
+        <time><b>{{ s.inicio|hora }}</b>{{ s.fim|hora }}</time>
+        <div class="slot-body">
+          {% if s.conflito %}{{ icon('lock', 15) }} {{ s.conflito.motivo }} · Ocupado<em>Indisponível</em>
+          {% else %}{{ icon('clock', 15) }} {{ 'Período escolhido · Livre' if sel else 'Disponível' }}{% endif %}
+        </div>
+      </div>
+    {% else %}
+      <p class="muted">Data inválida.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reservar.js') }}"></script>
+{% endblock %}

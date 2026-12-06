@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Notificações{% endblock %}
+
+{% block content %}
+<div class="page-head"><div>
+  <div class="eyebrow">Notificações / FreeRoom EDU</div>
+  <h1>Notificações.</h1>
+  <p>Alterações ao estado dos seus pedidos e reservas. Também são enviadas para o seu email institucional.</p>
+</div></div>
+
+<div class="card" style="padding:0;overflow:hidden">
+  {% for n in itens %}
+  <div class="notif {{ 'new' if n.id in por_ler }}">
+    <span class="notif-ico">{{ icon('mail', 18) }}</span>
+    <div style="flex:1">
+      <b>{{ n.titulo }}</b>
+      <p>{{ n.mensagem }}</p>
+      <small>{{ n.criada_em|data_hora_curta }}{% if n.reserva_id %} · <a href="{{ url_for('reservas.detalhe', reserva_id=n.reserva_id) }}">Ver reserva</a>{% endif %}</small>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty">Sem notificações por agora.</div>
+  {% endfor %}
+</div>
+{% endblock %}

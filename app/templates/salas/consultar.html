@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Consultar salas{% endblock %}
+
+{% block content %}
+<div class="page-head"><div>
+  <div class="eyebrow">Consultar salas / FreeRoom EDU</div>
+  <h1>Encontre a sala certa.</h1>
+  <p>Consulte a disponibilidade e escolha um espaço para a sua próxima sessão.</p>
+</div></div>
+
+<form method="get" id="pesquisa">
+  <div class="card searchbar">
+    <label class="field"><span>Data</span><input class="input" type="date" name="data" value="{{ data }}" required></label>
+    <label class="field"><span>Hora de início</span><input class="input" type="time" name="inicio" value="{{ ini }}" required></label>
+    <label class="field"><span>Hora de fim</span><input class="input" type="time" name="fim" value="{{ fim }}" required></label>
+    <button class="btn btn-primary" type="submit">{{ icon('search', 16) }} Pesquisar salas</button>
+  </div>
+
+  <div class="finder">
+    <aside>
+      <div class="card filters">
+        <h2>Filtrar salas</h2>
+        <label class="field"><span>Capacidade mínima</span>
+          <select class="input" name="capacidade" onchange="this.form.submit()">
+            {% for c in capacidades %}<option value="{{ c }}" {{ 'selected' if c == cap_min }}>{{ 'Qualquer' if c == 0 else c ~ ' pessoas' }}</option>{% endfor %}
+          </select>
+        </label>
+        <hr class="sep">
+        <div class="field" style="margin:0"><span>Equipamento necessário</span>
+          <label class="check"><input type="checkbox" name="projetor" value="1" {{ 'checked' if quer_projetor }} onchange="this.form.submit()"> Projetor</label>
+          <label class="check"><input type="checkbox" name="computadores" value="1" {{ 'checked' if quer_pcs }} onchange="this.form.submit()"> Computadores</label>
+        </div>
+        <hr class="sep">
+        <label class="check" style="margin-top:0"><input type="checkbox" name="livres" value="1" {{ 'checked' if so_livres }} onchange="this.form.submit()"> Apenas salas disponíveis</label>
+        <a class="link-arrow" style="font-size:12.5px" href="{{ url_for('salas.consultar', data=data, inicio=ini, fim=fim) }}">Limpar filtros</a>
+      </div>
+
+      <div class="note" style="margin-top:20px">
+        {{ icon('info', 18) }}
+        <div>
+          <b>O seu perfil: {{ current_user.perfil_nome }}</b>
+          {% if current_user.perfil == 'estudante' %}Os seus pedidos de reserva são enviados para aprovação. Receberá uma notificação após a decisão.
+          {% elif current_user.perfil == 'professor' %}Pode reservar diretamente qualquer sala disponível, sem necessidade de aprovação.
+          {% else %}Pode consultar a disponibilidade das salas. Os pedidos dos estudantes são geridos em «Gestão de pedidos».{% endif %}
+        </div>
+      </div>
+    </aside>
+
+    <section>
+      <div class="results-head">
+        <div>
+          <h2>{{ resultados|length }} sala{{ '' if resultados|length == 1 else 's' }} encontrada{{ '' if resultados|length == 1 else 's' }}</h2>
+          <div class="card-sub">{{ inicio|data_curta_sem_ano }} {{ inicio.year }} · {{ inicio|intervalo(fim_dt) }} · Campus de Santiago</div>
+        </div>
+        <span class="muted" style="font-size:12.5px">Disponibilidade primeiro</span>
+      </div>
+
+      {% for r in resultados %}
+      {% set s = r.sala %}
+      <article class="card room">
+        <div class="room-icon">{{ icon('building', 22) }}</div>
+        <div class="room-main">
+          <h3>Sala {{ s.numero }}</h3>
+          <div class="loc">{{ s.localizacao }}</div>
+          <div class="room-meta">
+            <span>{{ icon('users', 14) }} {{ s.capacidade }} lugares</span>
+            {% if s.equipamento %}<span>{{ s.equipamento|join(' · ') }}</span>{% else %}<span>Sem equipamento</span>{% endif %}
+          </div>
+        </div>
+        <div class="room-side">
+          {% if r.conflito %}<span class="chip bad">Ocupada · {{ r.conflito.inicio|intervalo(r.conflito.fim) }}</span>
+          {% else %}<span class="chip ok">Disponível</span>{% endif %}
+          <a class="btn btn-sm {{ 'btn-ghost' if not r.conflito else '' }}" style="{{ 'color:var(--primary);background:none' if r.conflito }}"
+             href="{{ url_for('salas.reservar', sala_id=s.id, data=data, inicio=ini, fim=fim) }}">{{ icon('arrow-up-right', 15) }} Ver detalhes</a>
+        </div>
+      </article>
+      {% else %}
+      <div class="card empty">Nenhuma sala corresponde aos filtros escolhidos.</div>
+      {% endfor %}
+
+      <div class="list-foot">{{ icon('info', 14) }} {{ livres }} sala{{ '' if livres == 1 else 's' }} disponíve{{ 'l' if livres == 1 else 'is' }} para o período selecionado. A disponibilidade é novamente verificada ao validar o pedido.</div>
+    </section>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, estado_chip %}
+{% block title %}Reserva {{ r.referencia }}{% endblock %}
+
+{% block content %}
+{% set e_estudante = r.utilizador.perfil == 'estudante' %}
+{% set dono = r.utilizador_id == current_user.id %}
+<div class="page-head"><div>
+  <div class="eyebrow">{{ 'Pedido' if e_estudante else 'Reserva' }} {{ r.referencia }} / FreeRoom EDU</div>
+  <h1>
+    {% if not e_estudante %}Reserva confirmada.
+    {% elif r.estado == 'pendente' %}{{ 'Pedido recebido.' if novo else 'Pedido pendente.' }}
+    {% elif r.estado == 'confirmada' %}Pedido aprovado.
+    {% else %}Pedido não aprovado.{% endif %}
+  </h1>
+  <p>
+    {% if not e_estudante %}A sala está reservada para a aula. Não é necessário aguardar validação.
+    {% elif r.estado == 'pendente' %}O primeiro passo está concluído. Pode acompanhar a decisão nas suas reservas.
+    {% elif r.estado == 'confirmada' %}A administração aprovou o pedido. A sala está reservada para o período indicado.
+    {% else %}A administração não aprovou este pedido. Pode consultar outras salas ou outro horário.{% endif %}
+  </p>
+</div></div>
+
+{% if e_estudante %}
+<div class="card stepper">
+  <div class="step done"><span class="step-ico">{{ icon('check', 17) }}</span><div><b>Pedido submetido</b><small>Concluído</small></div></div>
+  <div class="step {{ 'now' if r.estado == 'pendente' else 'done' }}"><span class="step-ico">{{ icon('hourglass', 17) }}</span><div><b>Análise administrativa</b><small>{{ 'Em curso' if r.estado == 'pendente' else 'Concluída' }}</small></div></div>
+  <div class="step {{ 'done' if r.estado == 'confirmada' else ('bad' if r.estado == 'rejeitada') }}"><span class="step-ico">{{ icon('x' if r.estado == 'rejeitada' else ('check' if r.estado == 'confirmada' else 'bell'), 17) }}</span><div><b>Decisão e notificação</b><small>{{ {'pendente': 'A aguardar', 'confirmada': 'Aprovado', 'rejeitada': 'Rejeitado'}[r.estado] }}</small></div></div>
+</div>
+{% endif %}
+
+<div class="cols" style="grid-template-columns: minmax(0,1.6fr) minmax(0,1fr)">
+  <section class="card result">
+    <div class="roomhead">
+      <div class="bigicon {{ 'ok' if r.estado == 'confirmada' }}">{{ icon('check' if r.estado == 'confirmada' else ('x' if r.estado == 'rejeitada' else 'inbox'), 26) }}</div>
+      {{ estado_chip(r.estado, True) }}
+    </div>
+    <h2>
+      {% if not e_estudante %}A sua reserva está confirmada.
+      {% elif r.estado == 'pendente' %}{{ 'O seu pedido foi submetido.' if dono else 'Pedido a aguardar decisão.' }}
+      {% elif r.estado == 'confirmada' %}O pedido foi aprovado.
+      {% else %}O pedido não foi aprovado.{% endif %}
+    </h2>
+    <p class="muted">{% if r.estado == 'pendente' %}A reserva ainda não está confirmada. Aguarde a validação da administração antes de utilizar a sala.{% elif r.estado == 'confirmada' %}A sala está reservada para este período.{% else %}A sala não ficou reservada para este período.{% endif %}</p>
+    <hr class="sep">
+    <div class="kv">
+      <div><small>Referência</small><b>{{ r.referencia }}</b></div>
+      <div><small>Sala</small><b>Sala {{ r.sala.numero }} · {{ r.sala.capacidade }} lugares</b></div>
+      <div><small>Data</small><b>{{ r.inicio|data_longa }}</b></div>
+      <div><small>Horário</small><b>{{ r.inicio|intervalo(r.fim) }} · {{ r.duracao_minutos|duracao }}</b></div>
+      <div><small>Localização</small><b>{{ r.sala.localizacao }} · Campus de Santiago</b></div>
+      <div><small>Requerente</small><b>{{ r.utilizador.nome }} · {{ r.utilizador.perfil_nome }}</b></div>
+      <div class="full"><small>Finalidade</small><b>{{ r.finalidade }}</b></div>
+      {% if r.motivo_alteracao %}<div class="full"><small>Alteração proposta pela administração</small><b>{{ r.motivo_alteracao }}</b></div>{% endif %}
+    </div>
+    <hr class="sep">
+    <div class="actions">
+      {% if dono %}
+        <a class="btn btn-primary" href="{{ url_for('reservas.minhas') }}">{{ icon('bookmark', 16) }} Ver as minhas reservas</a>
+        <a class="btn btn-ghost" href="{{ url_for('salas.consultar') }}">Consultar outras salas</a>
+      {% else %}
+        <a class="btn btn-primary" href="{{ url_for('admin.analisar', reserva_id=r.id) }}">Analisar pedido</a>
+        <a class="btn btn-ghost" href="{{ url_for('admin.pedidos') }}">Voltar aos pedidos</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <aside style="display:grid;gap:18px">
+    {% if e_estudante %}
+    <div class="note">{{ icon('info', 18) }}<div><b>Avisamos quando houver uma decisão</b>A aprovação, rejeição ou alteração será comunicada no FreeRoom EDU e por email institucional.</div></div>
+    {% endif %}
+    {% if notificacao %}
+    <div class="card">
+      <h2 style="font-size:17px">Notificação de receção</h2>
+      <div style="display:flex;gap:12px;margin-top:16px">
+        <span style="color:var(--primary)">{{ icon('mail', 20) }}</span>
+        <div><b>{{ notificacao.titulo }}</b>
+          <p class="muted" style="margin-top:4px">Confirmação enviada para {{ r.utilizador.email }}.</p>
+          <small class="muted">{{ notificacao.criada_em|data_hora_curta }}</small></div>
+      </div>
+    </div>
+    {% endif %}
+    <p class="muted" style="font-size:12px">Pode consultar o estado e o histórico em «As minhas reservas», a qualquer momento.</p>
+  </aside>
+</div>
+{% endblock %}

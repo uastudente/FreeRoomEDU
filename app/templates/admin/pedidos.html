@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, estado_chip %}
+{% block title %}Gestão de pedidos{% endblock %}
+
+{% block content %}
+<div class="page-head"><div>
+  <div class="eyebrow">Gestão de pedidos / FreeRoom EDU</div>
+  <h1>Gestão de pedidos</h1>
+  <p>Analise os pedidos dos estudantes e acompanhe as decisões de reserva.</p>
+</div></div>
+
+<div class="stats">
+  <div class="card stat pri">{{ icon('inbox', 20) }}<b>{{ stats.total }}</b><span>Pedidos apresentados</span></div>
+  <div class="card stat warn">{{ icon('hourglass', 20) }}<b>{{ stats.pendentes }}</b><span>Pendentes de aprovação</span></div>
+  <div class="card stat ok">{{ icon('check-circle', 20) }}<b>{{ stats.confirmadas }}</b><span>Reserva{{ '' if stats.confirmadas == 1 else 's' }} confirmada{{ '' if stats.confirmadas == 1 else 's' }}</span></div>
+  <div class="card stat bad">{{ icon('x-circle', 20) }}<b>{{ stats.rejeitadas }}</b><span>Pedido{{ '' if stats.rejeitadas == 1 else 's' }} rejeitado{{ '' if stats.rejeitadas == 1 else 's' }}</span></div>
+</div>
+
+<div class="card tablecard">
+  <form method="get" class="tfilters">
+    <label class="field"><span>Pesquisar</span><input class="input" type="search" name="q" value="{{ pesquisa }}" placeholder="Nome ou referência do pedido"></label>
+    <label class="field"><span>Estado</span>
+      <select class="input" name="estado" onchange="this.form.submit()">
+        <option value="">Todos os estados</option>
+        <option value="pendente" {{ 'selected' if estado == 'pendente' }}>Pendente</option>
+        <option value="confirmada" {{ 'selected' if estado == 'confirmada' }}>Confirmada</option>
+        <option value="rejeitada" {{ 'selected' if estado == 'rejeitada' }}>Rejeitada</option>
+      </select>
+    </label>
+    <label class="field"><span>Data da reserva</span><input class="input" type="date" name="data" value="{{ data }}" onchange="this.form.submit()"></label>
+  </form>
+
+  <div class="tbar"><b>{{ pedidos|length }} pedido{{ '' if pedidos|length == 1 else 's' }} encontrado{{ '' if pedidos|length == 1 else 's' }}</b>
+    <span>{% if pesquisa or estado or data %}<a href="{{ url_for('admin.pedidos') }}">Limpar filtros</a>{% else %}Pendentes primeiro ↓{% endif %}</span></div>
+
+  {% if pedidos %}
+  <table class="t">
+    <thead><tr><th>Requerente</th><th>Referência</th><th>Sala / Data</th><th>Horário</th><th>Estado</th><th>Ação</th></tr></thead>
+    <tbody>
+    {% for r in pedidos %}
+      <tr>
+        <td><b>{{ r.utilizador.nome }}</b><small>Estudante</small></td>
+        <td><a href="{{ url_for('admin.analisar', reserva_id=r.id) }}">{{ r.referencia }}</a><small>Recebido a {{ r.criada_em|data_curta_sem_ano }}</small></td>
+        <td><b>Sala {{ r.sala.numero }}</b><small>{{ r.inicio|data_curta }}</small></td>
+        <td>{{ r.inicio|intervalo(r.fim) }}</td>
+        <td>{{ estado_chip(r.estado) }}</td>
+        <td>{% if r.estado == 'pendente' %}<a class="btn btn-primary btn-sm" href="{{ url_for('admin.analisar', reserva_id=r.id) }}">Analisar {{ icon('arrow-right', 14) }}</a>
+            {% else %}<a class="link-arrow" href="{{ url_for('admin.analisar', reserva_id=r.id) }}">Ver pedido {{ icon('arrow-right', 14) }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="tfoot"><span>A mostrar 1–{{ pedidos|length }} de {{ pedidos|length }} pedidos</span><span>Página 1 de 1</span></div>
+  {% else %}
+  <div class="empty">Nenhum pedido corresponde aos filtros.</div>
+  {% endif %}
+</div>
+
+<div class="note" style="margin-top:22px">{{ icon('user-check', 19) }}<div><b>Área reservada à administração</b>Só os administradores podem aprovar, rejeitar ou alterar pedidos. Cada aprovação exige nova verificação da disponibilidade da sala.</div></div>
+{% endblock %}

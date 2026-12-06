@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, estado_chip %}
+{% block title %}As minhas reservas{% endblock %}
+
+{% block content %}
+<div class="page-head"><div>
+  <div class="eyebrow">As minhas reservas / FreeRoom EDU</div>
+  <h1>As minhas reservas.</h1>
+  <p>Consulte o histórico e o estado de todos os seus pedidos e reservas.</p>
+</div>
+<a class="btn btn-primary btn-sm" href="{{ url_for('salas.consultar') }}">{{ icon('calendar', 15) }} Nova reserva</a></div>
+
+<div class="card tablecard">
+  <div class="tbar"><b>{{ reservas|length }} registo{{ '' if reservas|length == 1 else 's' }}</b><span>Mais recentes primeiro</span></div>
+  {% if reservas %}
+  <table class="t">
+    <thead><tr><th>Sala</th><th>Referência</th><th>Data</th><th>Horário</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for r in reservas %}
+      <tr>
+        <td><b>Sala {{ r.sala.numero }}</b><small>{{ r.finalidade }}</small></td>
+        <td>{{ r.referencia }}<small>Criada a {{ r.criada_em|data_curta_sem_ano }}</small></td>
+        <td>{{ r.inicio|data_curta }}</td>
+        <td>{{ r.inicio|intervalo(r.fim) }}</td>
+        <td>{{ estado_chip(r.estado) }}</td>
+        <td style="text-align:right"><a class="link-arrow" href="{{ url_for('reservas.detalhe', reserva_id=r.id) }}">Ver {{ icon('arrow-right', 14) }}</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">Ainda não fez nenhuma reserva. <a href="{{ url_for('salas.consultar') }}">Consultar salas</a></div>
+  {% endif %}
+</div>
+{% endblock %}

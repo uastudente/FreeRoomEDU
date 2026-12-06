@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, estado_chip %}
+{% block title %}Analisar {{ r.referencia }}{% endblock %}
+
+{% block content %}
+<div class="page-head"><div>
+  <div class="eyebrow">Analisar pedido / FreeRoom EDU</div>
+  <h1>Analisar pedido</h1>
+  <p>{{ r.referencia }} · Recebido a {{ r.criada_em|data_longa }}, às {{ r.criada_em|hora }}</p>
+</div>
+<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.pedidos') }}">{{ icon('arrow-left', 15) }} Voltar aos pedidos</a></div>
+
+<div class="cols" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr)">
+  <div style="display:grid;gap:24px">
+    <section class="card">
+      <h2>Detalhes do pedido</h2>
+      <div class="roomhead" style="margin:18px 0 14px">
+        <div><b style="font-size:16px">{{ r.utilizador.nome }}</b><p>{{ r.utilizador.email }} · {{ r.utilizador.perfil_nome }}</p></div>
+        {{ estado_chip(r.estado, True) }}
+      </div>
+      <hr class="sep" style="margin-top:0">
+      <div class="kv">
+        <div><small>Sala</small><b>Sala {{ r.sala.numero }}</b></div>
+        <div><small>Capacidade</small><b>{{ r.sala.capacidade }} lugares</b></div>
+        <div class="full"><small>Localização e equipamento</small><b>{{ r.sala.localizacao }} · Campus de Santiago{% if r.sala.equipamento %}<br>{{ r.sala.equipamento|join(' · ') }}{% endif %}</b></div>
+        <div><small>Data pedida</small><b>{{ r.inicio|data_longa }}</b></div>
+        <div><small>Horário pedido</small><b>{{ r.inicio|intervalo(r.fim) }} · {{ r.duracao_minutos|duracao }}</b></div>
+        <div class="full"><small>Finalidade</small><b>{{ r.finalidade }}</b></div>
+        {% if r.motivo_alteracao %}<div class="full"><small>Última alteração</small><b>{{ r.motivo_alteracao }}</b></div>{% endif %}
+      </div>
+    </section>
+
+    {% if pendente %}
+    <section class="card" id="alterar">
+      <h2>Alterar pedido</h2>
+      <p class="card-sub" style="margin-bottom:16px">Proponha um período livre e registe o motivo da alteração.</p>
+      <form method="post" action="{{ url_for('admin.alterar', reserva_id=r.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field"><span>Nova data</span><input class="input" type="date" name="data" value="{{ r.inicio.strftime('%Y-%m-%d') }}" required></label>
+        <div class="grid-2">
+          <label class="field"><span>Novo início</span><input class="input" type="time" name="inicio" value="{{ r.inicio|hora }}" required></label>
+          <label class="field"><span>Novo fim</span><input class="input" type="time" name="fim" value="{{ r.fim|hora }}" required></label>
+        </div>
+        <label class="field"><span>Motivo da alteração</span><input class="input" type="text" name="motivo" maxlength="300" placeholder="Ex.: Proposta de horário alternativo para a sessão." required></label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <span class="muted" style="font-size:12px;max-width:230px">O estudante será notificado da alteração e do respetivo motivo.</span>
+          <button class="btn btn-ghost" type="submit">Guardar alteração</button>
+        </div>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+
+  <div style="display:grid;gap:18px">
+    <section class="card">
+      <h2>Verificar disponibilidade</h2>
+      <p class="card-sub">Agenda da sala no dia {{ 'do pedido' if dia == r.inicio.date() else 'selecionado' }}.</p>
+      <div class="agenda-head">
+        <div><b>{{ dia|dia_semana_data }}</b><small>{{ dia.year }} · Sala {{ r.sala.numero }} · Hora de Portugal</small></div>
+        <div class="daynav">
+          <a href="{{ url_for('admin.analisar', reserva_id=r.id, dia=dia_anterior.isoformat()) }}" aria-label="Dia anterior">{{ icon('chevron-left', 18) }}</a>
+          <a href="{{ url_for('admin.analisar', reserva_id=r.id, dia=dia_seguinte.isoformat()) }}" aria-label="Dia seguinte">{{ icon('chevron-right', 18) }}</a>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--ok)"></i>Livre</span><span><i style="background:var(--bad)"></i>Ocupado</span><span><i style="background:var(--primary)"></i>Seleção</span>
+      </div>
+      {% for s in agenda %}
+        {% set sel = dia == r.inicio.date() and s.inicio >= r.inicio and s.inicio < r.fim %}
+        <div class="slot {{ 'busy' if s.conflito }} {{ 'sel' if sel }}">
+          <time><b>{{ s.inicio|hora }}</b>{{ s.fim|hora }}</time>
+          <div class="slot-body">
+            {% if s.conflito %}{{ icon('lock', 15) }} {{ s.conflito.motivo }} · Ocupado<em>Indisponível</em>
+            {% else %}{{ icon('clock', 15) }} {{ 'Período pedido · Livre' if sel else 'Disponível' }}{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </section>
+
+    {% if pendente %}
+      {% if conflito %}
+      <div class="note bad">{{ icon('alert', 19) }}<div><b>{{ r.inicio|intervalo(r.fim) }} · Existe uma sobreposição</b>Este período está ocupado ({{ conflito.motivo|lower }}, {{ conflito.inicio|intervalo(conflito.fim) }}). Não pode ser selecionado nem aprovado para esta sala.</div></div>
+      <span class="btn btn-block disabled" aria-disabled="true">{{ icon('lock', 15) }} {{ r.inicio|intervalo(r.fim) }} · Indisponível</span>
+      {% else %}
+      <div class="note ok">{{ icon('check-circle', 19) }}<div><b>{{ r.inicio|intervalo(r.fim) }} · Pedido sem conflito</b>O período está livre. A disponibilidade será confirmada novamente antes da aprovação.</div></div>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<section class="card" style="margin-top:24px">
+  <div class="decide">
+    <div>
+      <h2 style="font-size:17px">Decidir sobre o pedido original</h2>
+      <p class="card-sub">Sala {{ r.sala.numero }} · {{ r.inicio|data_curta }} · {{ r.inicio|intervalo(r.fim) }}</p>
+    </div>
+    {% if pendente %}
+      {% if conflito %}<span class="chip bad">Sobreposição detetada</span>{% else %}<span class="chip ok">Disponibilidade verificada</span>{% endif %}
+    {% else %}{{ estado_chip(r.estado, True) }}{% endif %}
+  </div>
+  <div class="decide-foot">
+    {% if pendente %}
+      <p>Aprovar exige disponibilidade. Se surgir uma sobreposição, a aprovação é bloqueada. A decisão ou alteração é comunicada ao estudante por email e notificação.</p>
+      <div class="actions">
+        <a class="btn btn-ghost" href="#alterar">{{ icon('pencil', 15) }} Alterar pedido</a>
+        <form class="inline" method="post" action="{{ url_for('admin.rejeitar', reserva_id=r.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-danger" type="submit">Rejeitar</button>
+        </form>
+        <form class="inline" method="post" action="{{ url_for('admin.aprovar', reserva_id=r.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-primary" type="submit" {{ 'disabled' if conflito }}>{{ icon('check', 15) }} Aprovar pedido</button>
+        </form>
+      </div>
+    {% else %}
+      <p>Este pedido já foi decidido e o estudante foi notificado. Não são possíveis mais alterações.</p>
+      <a class="btn btn-ghost" href="{{ url_for('admin.pedidos') }}">Voltar aos pedidos</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
